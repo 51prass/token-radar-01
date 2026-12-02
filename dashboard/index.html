@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by fitted implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot" aria-hidden="true"></span><span class="brand-name">TOKEN RADAR</span><span class="model-tag" id="modelv"></span></div>
+  <p class="tagline">Which protocol with no token yet is worth farming next — and what to do about it.</p>
+  <p class="meta" id="meta"></p>
+  <div class="strip" id="strip" aria-label="Data integrity"></div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-view="board" class="active">Board</button>
+  <button data-view="model">Model &amp; fit</button>
+  <button data-view="live">Live tokens</button>
+  <button data-view="aside">Set aside</button>
+</nav>
+<section class="controls" id="controls">
+  <input id="q" type="search" placeholder="Search a protocol…" aria-label="Search a protocol">
+  <select id="cat" aria-label="Filter by category"></select>
+  <select id="chain" aria-label="Filter by chain"></select>
+  <select id="sort" aria-label="Sort the board">
+    <option value="value">Sort: implied value</option>
+    <option value="launched">Sort: value if launched</option>
+    <option value="odds">Sort: token odds</option>
+    <option value="tvl">Sort: TVL</option>
+    <option value="growth">Sort: 7-day growth</option>
+    <option value="age">Sort: age</option>
+  </select>
+  <label class="check"><input id="watchonly" type="checkbox"> Watchlist only</label>
+</section>
+<main>
+  <section id="stats" class="stats" aria-label="Board summary"></section>
+  <section id="lanes" class="lanes" aria-label="Board by category group"></section>
+  <section id="board-wrap">
+    <table id="board">
+      <thead><tr>
+        <th>#</th><th>Protocol</th><th>Category</th><th>Chains</th>
+        <th class="num">TVL</th><th class="num">7d</th><th class="num">Age</th>
+        <th class="num">Token odds</th><th class="num">If launched</th><th class="num">Implied value</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="empty" hidden>No protocol matches this filter.</p>
+  </section>
+  <section id="detail" class="detail" hidden></section>
+  <section id="model-wrap" hidden>
+    <h2>How the value is fitted</h2>
+    <p>Nothing on this board is hand-picked. At run time the program fits two models on the snapshot's own figures, then ranks every pre-token protocol with them. No protocol name is ever special-cased: the same functions score every row.</p>
+    <p class="formula">implied value = exp(value model) × token odds</p>
+    <p class="formula">log(market cap) = intercept + b₁·log TVL + b₂·growth + b₃·log age + b₄·log chains + Σ group</p>
+    <p class="formula">token odds = logistic(intercept + b₁·log TVL + b₂·growth + b₃·log age + b₄·log chains + Σ group)</p>
+    <h3>Fitted coefficients</h3>
+    <div id="coefs"></div>
+    <h3>Held-out, twice</h3>
+    <p>Split A is a hash split (test = FNV-1a of the slug, mod 10 &lt; 3); split B is an order split (slug-sorted index mod 3 = 1). Each model is refit on the train part and scored on the test part it never saw. The final board uses the models refit on all the data.</p>
+    <div id="heldout"></div>
+    <h3>What the fitting bought</h3>
+    <p>Against the same held-out test sets: the median market-cap/TVL ratio, and the previous hand-set formula (radar-2: size 0.32→0.18, hand-picked category weights, growth ×0.7) scored as a predictor of live market caps.</p>
+    <div id="baselines"></div>
+    <h3>Rank stability</h3>
+    <p>The board rebuilt from each split's fit alone, compared with the board handed in.</p>
+    <div id="stability"></div>
+    <h3>Method notes</h3>
+    <ul class="factors">
+      <li><b>Value training set:</b> <span id="m-train"></span> protocols whose token already trades and has a market cap, centralised exchanges excluded; <span id="m-trim"></span> dropped as outliers (log market-cap/TVL further than 3.5 MADs from the median).</li>
+      <li><b>Odds training set:</b> all 758 protocols — 1 when DefiLlama records a token, 0 when it records none. Growth is winsorised harder here (−20%…+50%): an extreme week says a protocol is young, not that it will never launch.</li>
+      <li><b>Groups:</b> a category group earns its own dummy only with 4+ training rows; rarer groups fold into OTHER, the reference. A dummy's coefficient is the group's log market-cap shift against OTHER.</li>
+      <li><b>What the models cannot see:</b> points programs, team wallets, social buzz, audits — none of it is in the snapshot, so none of it is in the value. A high implied value is a claim about size and peers, not a launch date.</li>
+    </ul>
+    <p class="note">A protocol on this board <b>records no token</b> in DefiLlama's data. That is not proof it has none: a token may exist that the record does not carry. Implied values are this radar's own claim, never a promise that a token will be issued or what it would trade at.</p>
+  </section>
+  <section id="live-wrap" hidden>
+    <h2>Live tokens — the market's own values</h2>
+    <p class="note">These protocols already trade. Their market caps are DefiLlama's figures, not this radar's model — they sit apart from the ranked board so a reader never mistakes a traded token for a launch still to come. The <span id="live-n"></span> priced ones are the value model's training peers: the fit learns what a token is worth from them.</p>
+    <table id="live">
+      <thead><tr><th>Protocol</th><th>Category</th><th>Chains</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">7d</th></tr></thead>
+      <tbody id="live-rows"></tbody>
+    </table>
+  </section>
+  <section id="aside-wrap" hidden>
+    <h2>Set aside — what the board leaves out, and why</h2>
+    <p class="note">The board ranks pre-token protocols only. Everything else in the snapshot is set aside for a stated reason, so the separation between "still to come" and "already trading" is explicit, not hidden.</p>
+    <div id="aside-rows"></div>
+  </section>
+</main>
+<footer>
+  <p>Source: DefiLlama public protocol data, fetched <span id="asof"></span>. Snapshot as of <span id="asof2"></span> · Model <span id="modelv2"></span> · The watchlist is the snapshot's own floor (TVL $50M and up, no token recorded); the board adds every other pre-token protocol the watchlist rule keeps.</p>
+</footer>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
